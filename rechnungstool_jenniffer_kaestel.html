@@ -1,0 +1,2774 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rechnungstool für Musiker</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --accent: #c8a96e;
+    --accent-dark: #a0813e;
+    --muted: #7a7565;
+    --line: #d8d0c0;
+    --white: #ffffff;
+    --red: #c0392b;
+    --green: #27ae60;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    color: var(--ink);
+  }
+
+  /* === LAYOUT === */
+  .app-wrapper {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    min-height: 100vh;
+  }
+
+  /* === LEFT PANEL === */
+  .panel-left {
+    background: var(--paper);
+    padding: 32px 28px;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 36px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--ink);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.3px;
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    display: block;
+  }
+
+  /* === SECTIONS === */
+  .section {
+    margin-bottom: 28px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .section-num {
+    width: 22px;
+    height: 22px;
+    background: var(--ink);
+    color: var(--accent);
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.2px;
+  }
+
+  /* === FORM ELEMENTS === */
+  .field {
+    margin-bottom: 10px;
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  input, textarea, select {
+    width: 100%;
+    padding: 9px 12px;
+    background: var(--white);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    transition: border-color 0.2s;
+    outline: none;
+  }
+
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  textarea { resize: vertical; min-height: 64px; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* === UST TOGGLE === */
+  .ust-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--cream);
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    margin-bottom: 10px;
+  }
+
+  .toggle-label { font-size: 13px; font-weight: 500; }
+
+  .toggle {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .toggle input { opacity: 0; width: 0; height: 0; }
+
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--line);
+    border-radius: 22px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    background: white;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: 0.3s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+
+  /* === POSITIONS === */
+  .positions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .position-item {
+    background: var(--white);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    position: relative;
+    transition: border-color 0.2s;
+  }
+
+  .position-item:hover { border-color: var(--accent); }
+
+  .position-desc {
+    width: 100%;
+    padding: 7px 10px;
+    background: var(--cream);
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    margin-bottom: 8px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    outline: none;
+    resize: none;
+    min-height: 38px;
+    transition: border-color 0.2s;
+  }
+
+  .position-desc:focus { border-color: var(--accent); }
+
+  .position-row {
+    display: grid;
+    grid-template-columns: 1.5fr 1.2fr 1.2fr 1.5fr auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .pos-select {
+    padding: 7px 6px;
+    background: var(--cream);
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+  .pos-select:focus { border-color: var(--accent); }
+
+  .position-input {
+    padding: 7px 10px;
+    background: var(--cream);
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+    text-align: right;
+  }
+
+  .position-input:focus { border-color: var(--accent); }
+
+  .pos-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 2px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .pos-total {
+    background: var(--ink);
+    color: var(--accent);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .btn-remove {
+    width: 24px;
+    height: 24px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: all 0.2s;
+    padding: 0;
+    align-self: center;
+    margin-top: 18px;
+  }
+
+  .btn-remove:hover { background: #fde8e8; color: var(--red); }
+
+  .btn-add-pos {
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    border: 1.5px dashed var(--line);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-add-pos:hover {
+    border-color: var(--accent);
+    color: var(--accent-dark);
+    background: #fdf8f0;
+  }
+
+  /* === SEPARATOR === */
+  .sep {
+    height: 1px;
+    background: var(--line);
+    margin: 20px 0;
+  }
+
+  /* === BUTTONS === */
+  .btn-generate {
+    width: 100%;
+    padding: 14px;
+    background: var(--ink);
+    color: var(--accent);
+    border: none;
+    border-radius: 10px;
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    letter-spacing: 0.3px;
+  }
+
+  .btn-generate:hover {
+    background: #0f0f20;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(26,26,46,0.3);
+  }
+
+  .btn-generate:active { transform: translateY(0); }
+
+  /* === RIGHT PANEL (PREVIEW) === */
+  .panel-right {
+    background: #2a2a3e;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+  }
+
+  .preview-label {
+    color: #6666aa;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    font-weight: 500;
+  }
+
+  /* === INVOICE PREVIEW === */
+  .invoice-preview {
+    background: #ffffff;
+    width: 100%;
+    max-width: 720px;
+    min-height: 900px;
+    border-radius: 4px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    padding: 56px 60px;
+    font-family: 'DM Sans', sans-serif;
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 44px;
+    padding-bottom: 28px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .inv-sender-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+
+  .inv-sender-detail {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .inv-title-block {
+    text-align: right;
+  }
+
+  .inv-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 32px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.5px;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .inv-meta {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  .inv-meta strong { color: var(--ink); }
+
+  /* === RECIPIENT === */
+  .inv-recipient-block {
+    margin-bottom: 36px;
+  }
+
+  .inv-recipient-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .inv-recipient-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 2px;
+  }
+
+  .inv-recipient-detail {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* === ITEMS TABLE === */
+  .inv-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 28px;
+  }
+
+  .inv-table th {
+    padding: 10px 12px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--white);
+    background: var(--ink);
+    text-align: left;
+  }
+
+  .inv-table th:last-child,
+  .inv-table th:nth-last-child(2),
+  .inv-table th:nth-last-child(3) { text-align: right; }
+
+  .inv-table td {
+    padding: 12px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--cream);
+    color: var(--ink);
+    vertical-align: top;
+  }
+
+  .inv-table td:last-child,
+  .inv-table td:nth-last-child(2),
+  .inv-table td:nth-last-child(3) { text-align: right; }
+
+  .inv-table tr:last-child td { border-bottom: none; }
+  .inv-table tr:nth-child(even) td { background: #fafaf8; }
+
+  .item-desc-main { font-weight: 500; }
+  .item-desc-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* === TOTALS === */
+  .inv-totals {
+    margin-left: auto;
+    width: 280px;
+    margin-bottom: 36px;
+  }
+
+  .totals-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--cream);
+  }
+
+  .totals-row:last-child { border-bottom: none; }
+
+  .totals-row.total-gross {
+    padding: 12px 0 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+    border-bottom: none;
+  }
+
+  .totals-row.total-gross .amount {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    color: var(--ink);
+  }
+
+  /* === PAYMENT === */
+  .inv-payment {
+    background: var(--paper);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .inv-payment-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .inv-payment-detail {
+    font-size: 13px;
+    color: var(--ink);
+    line-height: 1.8;
+  }
+
+  /* === NOTES === */
+  .inv-notes {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+    padding-top: 20px;
+    border-top: 1px solid var(--cream);
+  }
+
+  /* === KLEINUNTERNEHMER HINWEIS === */
+  .inv-kleinunternehmer {
+    font-size: 12px;
+    color: var(--muted);
+    font-style: italic;
+    margin-top: 10px;
+  }
+
+  /* === FOOTER === */
+  .inv-footer {
+    position: absolute;
+    bottom: 40px;
+    left: 60px;
+    right: 60px;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    border-top: 1px solid var(--cream);
+    padding-top: 12px;
+  }
+
+  /* === SUMMARY PILLS === */
+  .summary-strip {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .summary-pill {
+    background: #1a1a30;
+    border: 1px solid #3a3a5a;
+    border-radius: 8px;
+    padding: 10px 16px;
+    color: #aaa;
+    font-size: 11px;
+  }
+
+  .summary-pill strong {
+    display: block;
+    font-size: 18px;
+    color: var(--accent);
+    font-family: 'Playfair Display', serif;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  /* === NOTICE === */
+  .notice {
+    background: #1a1a30;
+    border: 1px solid #3a3a5a;
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: #8888aa;
+    font-size: 12px;
+    margin-top: 20px;
+    max-width: 720px;
+    width: 100%;
+    line-height: 1.6;
+  }
+
+  .notice strong { color: #aaaacc; }
+
+  @media print {
+    .panel-left { display: none; }
+    .panel-right { padding: 0; background: white; }
+    .invoice-preview { box-shadow: none; }
+    .preview-label { display: none; }
+    .summary-strip { display: none; }
+    .notice { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-wrapper">
+
+  <!-- ============ LEFT PANEL ============ -->
+  <div class="panel-left">
+    <div class="logo">
+      <div class="logo-icon">♩</div>
+      <div>
+        <div class="logo-text">Musikrechnung</div>
+        <span class="logo-sub">Rechnungsgenerator</span>
+      </div>
+    </div>
+
+    <!-- SECTION 1: Meine Daten -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">1</div>
+        <div class="section-title">Meine Daten</div>
+      </div>
+
+      <div class="field"><label>Name / Künstlername</label>
+        <input type="text" id="senderName" placeholder="Max Mustermann" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>Straße & Hausnummer</label>
+        <input type="text" id="senderStreet" placeholder="Bachgasse 12" oninput="updatePreview()" />
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>PLZ</label>
+          <input type="text" id="senderPLZ" placeholder="10117" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>Stadt</label>
+          <input type="text" id="senderCity" placeholder="Berlin" oninput="updatePreview()" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Telefon</label>
+          <input type="text" id="senderPhone" placeholder="+49 30 …" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>E-Mail</label>
+          <input type="email" id="senderEmail" placeholder="mail@beispiel.de" oninput="updatePreview()" />
+        </div>
+      </div>
+      <div class="field"><label>Steuernummer</label>
+        <input type="text" id="senderTax" placeholder="12/345/67890" oninput="updatePreview()" />
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 2: Bankverbindung -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">2</div>
+        <div class="section-title">Bankverbindung</div>
+      </div>
+      <div class="field"><label>Bank</label>
+        <input type="text" id="bankName" placeholder="Sparkasse Berlin" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>IBAN</label>
+        <input type="text" id="bankIBAN" placeholder="DE12 3456 7890 1234 5678 90" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>BIC</label>
+        <input type="text" id="bankBIC" placeholder="BELADEBEXXX" oninput="updatePreview()" />
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 3: Rechnungsdetails -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">3</div>
+        <div class="section-title">Rechnungsdetails</div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Rechnungsnummer</label>
+          <input type="text" id="invNumber" placeholder="2024-001" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>Datum</label>
+          <input type="date" id="invDate" oninput="updatePreview()" />
+        </div>
+      </div>
+      <div class="field"><label>Zahlungsziel (Tage)</label>
+        <input type="number" id="invDue" value="14" min="1" oninput="updatePreview()" />
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 4: Auftraggeber -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">4</div>
+        <div class="section-title">Auftraggeber / Rechnungsempfänger</div>
+      </div>
+      <div class="field"><label>Name / Firma</label>
+        <input type="text" id="clientName" placeholder="Veranstaltungs GmbH" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>Straße & Hausnummer</label>
+        <input type="text" id="clientStreet" placeholder="Musterstraße 5" oninput="updatePreview()" />
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>PLZ</label>
+          <input type="text" id="clientPLZ" placeholder="10178" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>Stadt</label>
+          <input type="text" id="clientCity" placeholder="Berlin" oninput="updatePreview()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 5: MwSt. -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">5</div>
+        <div class="section-title">Mehrwertsteuer</div>
+      </div>
+
+      <div class="ust-toggle">
+        <label class="toggle">
+          <input type="checkbox" id="toggleMwSt" onchange="toggleMwStMode()" />
+          <span class="toggle-slider"></span>
+        </label>
+        <span class="toggle-label">MwSt. ausweisen (keine Kleinunternehmer)</span>
+      </div>
+
+      <div id="mwst-fields" style="display:none;">
+        <div class="field"><label>USt-ID (optional)</label>
+          <input type="text" id="senderUstId" placeholder="DE123456789" oninput="updatePreview()" />
+        </div>
+        <div style="font-size:11px;color:var(--muted);padding:6px 0;">
+          Der Steuersatz wird pro Position einzeln festgelegt.
+        </div>
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 6: Positionen -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">6</div>
+        <div class="section-title">Leistungen / Positionen</div>
+      </div>
+
+      <div class="positions-list" id="positionsList"></div>
+
+      <button class="btn-add-pos" onclick="addPosition()">
+        <span>+</span> Position hinzufügen
+      </button>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 7: Notizen -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">7</div>
+        <div class="section-title">Notizen (optional)</div>
+      </div>
+      <div class="field">
+        <textarea id="invNotes" placeholder="z. B. Vielen Dank für Ihren Auftrag! Bei Fragen stehe ich gerne zur Verfügung." oninput="updatePreview()"></textarea>
+      </div>
+    </div>
+
+    <button class="btn-generate" onclick="generatePDF()">
+      ↓ Rechnung als PDF herunterladen
+    </button>
+  </div>
+
+  <!-- ============ RIGHT PANEL (PREVIEW) ============ -->
+  <div class="panel-right">
+    <div class="preview-label">Vorschau — Rechnung</div>
+
+    <div class="invoice-preview" id="invoicePreview">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="summary-strip" id="summaryStrip"></div>
+
+    <div class="notice">
+      <strong>Hinweis:</strong> Dieses Tool ist ein Hilfsmittel für die Rechnungserstellung.
+      Bitte überprüfe alle Angaben vor dem Versand. Als Kleinunternehmer (§ 19 UStG) musst du
+      keine MwSt. ausweisen – schalte den Schalter einfach aus.
+    </div>
+  </div>
+</div>
+
+<script>
+  let positions = [];
+  let posCounter = 0;
+
+  // Init – Absenderdaten vorausgefüllt
+  document.getElementById('senderName').value    = 'Jenniffer Kästel';
+  document.getElementById('senderStreet').value  = 'Meistersingerstr. 5';
+  document.getElementById('senderPLZ').value     = '14471';
+  document.getElementById('senderCity').value    = 'Potsdam';
+  document.getElementById('senderPhone').value   = '+49 16090662503';
+  document.getElementById('senderEmail').value   = 'jenny_mk@hotmail.de';
+  document.getElementById('senderTax').value     = '046/237/17424';
+  document.getElementById('senderUstId').value   = '';
+
+  // Bankverbindung
+  document.getElementById('bankName').value  = 'Kreissparkasse - Rhein Hunsrück';
+  document.getElementById('bankIBAN').value  = 'DE39 5605 1790 0115 3279 26';
+  document.getElementById('bankBIC').value   = 'MALADE51SIM';
+
+  // MwSt. einschalten (kein Kleinunternehmer)
+  document.getElementById('toggleMwSt').checked = true;
+  document.getElementById('mwst-fields').style.display = 'block';
+
+  // Rechnungsdatum
+  document.getElementById('invDate').value = new Date().toISOString().split('T')[0];
+
+  addPosition('Musikauftritt / Konzert', 1, 350, 7);
+  updatePreview();
+
+  function toggleMwStMode() {
+    const on = document.getElementById('toggleMwSt').checked;
+    document.getElementById('mwst-fields').style.display = on ? 'block' : 'none';
+    updatePreview();
+  }
+
+  function addPosition(desc='', qty=1, price=0, mwst=7) {
+    const id = ++posCounter;
+    positions.push({ id, desc, qty, price, mwst });
+    renderPositions();
+    updatePreview();
+  }
+
+  function removePosition(id) {
+    positions = positions.filter(p => p.id !== id);
+    renderPositions();
+    updatePreview();
+  }
+
+  function renderPositions() {
+    const list = document.getElementById('positionsList');
+    list.innerHTML = '';
+    positions.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'position-item';
+      div.innerHTML = `
+        <textarea class="position-desc" placeholder="Beschreibung der Leistung…" onchange="updatePos(${p.id}, 'desc', this.value)">${p.desc}</textarea>
+        <div class="position-row">
+          <div>
+            <div class="pos-label">Anzahl</div>
+            <input class="position-input" type="number" min="0" step="0.5" value="${p.qty}" oninput="updatePos(${p.id}, 'qty', this.value)">
+          </div>
+          <div>
+            <div class="pos-label">Netto €</div>
+            <input class="position-input" type="number" min="0" step="0.01" value="${p.price}" oninput="updatePos(${p.id}, 'price', this.value)">
+          </div>
+          <div>
+            <div class="pos-label">MwSt.</div>
+            <select class="pos-select" onchange="updatePos(${p.id}, 'mwst', this.value)">
+              <option value="19" ${p.mwst==19?'selected':''}>19 %</option>
+              <option value="7"  ${p.mwst==7 ?'selected':''}>7 %</option>
+              <option value="0"  ${p.mwst==0 ?'selected':''}>0 %</option>
+            </select>
+          </div>
+          <div>
+            <div class="pos-label">Gesamt Netto</div>
+            <div class="pos-total" id="pos-total-${p.id}">${fmt(p.qty * p.price)}</div>
+          </div>
+          <button class="btn-remove" title="Entfernen" onclick="removePosition(${p.id})">×</button>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function updatePos(id, key, val) {
+    const p = positions.find(p => p.id === id);
+    if (!p) return;
+    p[key] = (key === 'qty' || key === 'price' || key === 'mwst') ? parseFloat(val)||0 : val;
+    const tot = document.getElementById('pos-total-' + id);
+    if (tot) tot.textContent = fmt(p.qty * p.price);
+    updatePreview();
+  }
+
+  function fmt(n) {
+    return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+  }
+
+  function fmtDate(s) {
+    if (!s) return '—';
+    const [y, m, d] = s.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  function addDays(dateStr, days) {
+    if (!dateStr) return '—';
+    const d = new Date(dateStr);
+    d.setDate(d.getDate() + parseInt(days)||14);
+    return fmtDate(d.toISOString().split('T')[0]);
+  }
+
+  function g(id) { return (document.getElementById(id)||{}).value || ''; }
+
+  // Groups positions by MwSt rate, returns { rate: { netto, mwst } }
+  function calcTaxGroups(mwstOn) {
+    const groups = {};
+    positions.forEach(p => {
+      const rate = mwstOn ? p.mwst : 0;
+      if (!groups[rate]) groups[rate] = { netto: 0, mwst: 0 };
+      const netto = p.qty * p.price;
+      groups[rate].netto += netto;
+      groups[rate].mwst  += mwstOn ? netto * (rate / 100) : 0;
+    });
+    return groups;
+  }
+
+  function updatePreview() {
+    const mwstOn = document.getElementById('toggleMwSt').checked;
+    const groups  = calcTaxGroups(mwstOn);
+    const nettoSum  = positions.reduce((s, p) => s + p.qty * p.price, 0);
+    const mwstSum   = Object.values(groups).reduce((s, g) => s + g.mwst, 0);
+    const bruttoSum = nettoSum + mwstSum;
+
+    const sName   = g('senderName')  || 'Dein Name';
+    const sStreet = g('senderStreet');
+    const sPLZ    = g('senderPLZ');
+    const sCity   = g('senderCity');
+    const sPhone  = g('senderPhone');
+    const sEmail  = g('senderEmail');
+    const sTax    = g('senderTax');
+    const sUstId  = g('senderUstId');
+
+    const cName   = g('clientName')  || 'Auftraggeber';
+    const cStreet = g('clientStreet');
+    const cPLZ    = g('clientPLZ');
+    const cCity   = g('clientCity');
+
+    const invNum  = g('invNumber') || 'RE-2024-001';
+    const invDate = g('invDate');
+    const invDue  = g('invDue') || '14';
+    const invNotes = g('invNotes');
+    const bankName = g('bankName');
+    const bankIBAN = g('bankIBAN');
+    const bankBIC  = g('bankBIC');
+
+    // Table: add MwSt-Satz column when MwSt is on
+    let tableHead = mwstOn
+      ? `<tr><th>Leistung</th><th>Menge</th><th>Einzelpreis (Netto)</th><th>MwSt.</th><th>Betrag (Netto)</th></tr>`
+      : `<tr><th>Leistung</th><th>Menge</th><th>Einzelpreis (Netto)</th><th>Betrag (Netto)</th></tr>`;
+
+    let itemRows = '';
+    positions.forEach((p, i) => {
+      const total = p.qty * p.price;
+      itemRows += mwstOn
+        ? `<tr>
+            <td><div class="item-desc-main">${p.desc || 'Leistung '+(i+1)}</div></td>
+            <td>${p.qty}</td>
+            <td>${fmt(p.price)}</td>
+            <td>${p.mwst} %</td>
+            <td>${fmt(total)}</td>
+           </tr>`
+        : `<tr>
+            <td><div class="item-desc-main">${p.desc || 'Leistung '+(i+1)}</div></td>
+            <td>${p.qty}</td>
+            <td>${fmt(p.price)}</td>
+            <td>${fmt(total)}</td>
+           </tr>`;
+    });
+
+    if (!itemRows) {
+      const cols = mwstOn ? 5 : 4;
+      itemRows = `<tr><td colspan="${cols}" style="text-align:center;color:#aaa;padding:20px">Keine Positionen</td></tr>`;
+    }
+
+    // Totals – one row per tax rate if MwSt on
+    let totalsHTML = `<div class="totals-row"><span>Nettobetrag</span><span>${fmt(nettoSum)}</span></div>`;
+
+    if (mwstOn) {
+      const rates = Object.keys(groups).map(Number).sort((a,b) => b - a);
+      rates.forEach(rate => {
+        const g = groups[rate];
+        if (g.netto === 0) return;
+        if (rate > 0) {
+          totalsHTML += `<div class="totals-row"><span>MwSt. ${rate} % (auf ${fmt(g.netto)})</span><span>${fmt(g.mwst)}</span></div>`;
+        } else {
+          totalsHTML += `<div class="totals-row" style="color:#aaa"><span>MwSt. 0 % (steuerfrei)</span><span>${fmt(0)}</span></div>`;
+        }
+      });
+    }
+
+    totalsHTML += `
+      <div class="totals-row total-gross">
+        <span>${mwstOn ? 'Gesamtbetrag (Brutto)' : 'Gesamtbetrag'}</span>
+        <span class="amount">${fmt(bruttoSum)}</span>
+      </div>`;
+
+    let mwstNote = !mwstOn
+      ? `<div class="inv-kleinunternehmer">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</div>`
+      : '';
+
+    let ustIdLine = sUstId && mwstOn ? `<div>USt-IdNr.: ${sUstId}</div>` : '';
+
+    let paymentBlock = '';
+    if (bankIBAN || bankName) {
+      paymentBlock = `
+        <div class="inv-payment">
+          <div class="inv-payment-title">Bankverbindung</div>
+          <div class="inv-payment-detail">
+            ${bankName ? `<strong>${bankName}</strong><br>` : ''}
+            ${bankIBAN ? `IBAN: ${bankIBAN}<br>` : ''}
+            ${bankBIC  ? `BIC: ${bankBIC}<br>`  : ''}
+          </div>
+          <div style="font-size:12px;color:#888;margin-top:8px;">
+            Bitte überweisen Sie den Betrag bis zum <strong>${addDays(invDate, invDue)}</strong>
+            unter Angabe der Rechnungsnummer <strong>${invNum}</strong>.
+          </div>
+        </div>`;
+    } else {
+      paymentBlock = `
+        <div class="inv-payment">
+          <div class="inv-payment-title">Zahlungsziel</div>
+          <div style="font-size:12px;color:#888;">
+            Bitte überweisen Sie den Betrag bis zum <strong>${addDays(invDate, invDue)}</strong>
+            unter Angabe der Rechnungsnummer <strong>${invNum}</strong>.
+          </div>
+        </div>`;
+    }
+
+    let notesHTML = invNotes ? `<div class="inv-notes">${invNotes}</div>` : '';
+
+    document.getElementById('invoicePreview').innerHTML = `
+      <div class="inv-header">
+        <div>
+          <div class="inv-sender-name">${sName}</div>
+          <div class="inv-sender-detail">
+            ${sStreet ? sStreet + '<br>' : ''}
+            ${(sPLZ || sCity) ? (sPLZ + ' ' + sCity).trim() + '<br>' : ''}
+            ${sPhone ? sPhone + '<br>' : ''}
+            ${sEmail ? sEmail + '<br>' : ''}
+            ${sTax ? 'Steuernr.: ' + sTax + '<br>' : ''}
+            ${ustIdLine}
+          </div>
+        </div>
+        <div class="inv-title-block">
+          <div class="inv-title">Rechnung</div>
+          <div class="inv-meta">
+            <strong>Nr.:</strong> ${invNum}<br>
+            <strong>Datum:</strong> ${fmtDate(invDate)}<br>
+            <strong>Fällig:</strong> ${addDays(invDate, invDue)}
+          </div>
+        </div>
+      </div>
+
+      <div class="inv-recipient-block">
+        <div class="inv-recipient-label">Rechnungsempfänger</div>
+        <div class="inv-recipient-name">${cName}</div>
+        <div class="inv-recipient-detail">
+          ${cStreet ? cStreet + '<br>' : ''}
+          ${(cPLZ || cCity) ? (cPLZ + ' ' + cCity).trim() : ''}
+        </div>
+      </div>
+
+      <table class="inv-table">
+        <thead>${tableHead}</thead>
+        <tbody>${itemRows}</tbody>
+      </table>
+
+      <div class="inv-totals">${totalsHTML}</div>
+      ${mwstNote}
+      ${paymentBlock}
+      ${notesHTML}
+    `;
+
+    // Summary pills
+    const strip = document.getElementById('summaryStrip');
+    strip.innerHTML = `
+      <div class="summary-pill"><strong>${fmt(nettoSum)}</strong>Netto</div>
+      ${mwstOn ? `<div class="summary-pill"><strong>${fmt(mwstSum)}</strong>MwSt. gesamt</div>` : ''}
+      <div class="summary-pill"><strong>${fmt(bruttoSum)}</strong>${mwstOn ? 'Brutto' : 'Gesamt'}</div>
+      <div class="summary-pill"><strong>${positions.length}</strong>Position${positions.length !== 1 ? 'en' : ''}</div>
+    `;
+  }
+
+  async function generatePDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+    const mwstOn   = document.getElementById('toggleMwSt').checked;
+    const groups   = calcTaxGroups(mwstOn);
+    const nettoSum  = positions.reduce((s, p) => s + p.qty * p.price, 0);
+    const mwstSum   = Object.values(groups).reduce((s, g) => s + g.mwst, 0);
+    const bruttoSum = nettoSum + mwstSum;
+
+    const sName   = g('senderName')  || 'Dein Name';
+    const sStreet = g('senderStreet');
+    const sPLZ    = g('senderPLZ');
+    const sCity   = g('senderCity');
+    const sPhone  = g('senderPhone');
+    const sEmail  = g('senderEmail');
+    const sTax    = g('senderTax');
+    const sUstId  = g('senderUstId');
+
+    const cName   = g('clientName')  || 'Auftraggeber';
+    const cStreet = g('clientStreet');
+    const cPLZ    = g('clientPLZ');
+    const cCity   = g('clientCity');
+
+    const invNum   = g('invNumber') || 'RE-2024-001';
+    const invDate  = g('invDate');
+    const invDue   = g('invDue') || '14';
+    const invNotes = g('invNotes');
+    const bankName = g('bankName');
+    const bankIBAN = g('bankIBAN');
+    const bankBIC  = g('bankBIC');
+
+    const pageW = 210;
+    const margin = 20;
+    let y = 20;
+
+    const setFont = (style, size, r=0, gr=0, b=0) => {
+      doc.setFont('helvetica', style);
+      doc.setFontSize(size);
+      doc.setTextColor(r, gr, b);
+    };
+
+    // === SENDER (left) ===
+    setFont('bold', 14, 26, 26, 46);
+    doc.text(sName, margin, y);
+    y += 6;
+
+    setFont('normal', 9, 100, 100, 100);
+    const senderLines = [];
+    if (sStreet) senderLines.push(sStreet);
+    if (sPLZ || sCity) senderLines.push((sPLZ + ' ' + sCity).trim());
+    if (sPhone) senderLines.push(sPhone);
+    if (sEmail) senderLines.push(sEmail);
+    if (sTax)   senderLines.push('Steuernr.: ' + sTax);
+    if (sUstId && mwstOn) senderLines.push('USt-IdNr.: ' + sUstId);
+    senderLines.forEach(line => { doc.text(line, margin, y); y += 4.5; });
+
+    // === INVOICE META (right) ===
+    let metaY = 20;
+    setFont('bold', 20, 26, 26, 46);
+    doc.text('Rechnung', pageW - margin, metaY, { align: 'right' });
+    metaY += 8;
+
+    setFont('normal', 9, 100, 100, 100);
+    doc.text('Nr.: ', pageW - margin - 30, metaY);
+    setFont('bold', 9, 26, 26, 46);
+    doc.text(invNum, pageW - margin, metaY, { align: 'right' });
+    metaY += 5;
+    setFont('normal', 9, 100, 100, 100);
+    doc.text('Datum: ', pageW - margin - 30, metaY);
+    setFont('bold', 9, 26, 26, 46);
+    doc.text(fmtDate(invDate), pageW - margin, metaY, { align: 'right' });
+    metaY += 5;
+    setFont('normal', 9, 100, 100, 100);
+    doc.text('Fällig: ', pageW - margin - 30, metaY);
+    setFont('bold', 9, 26, 26, 46);
+    doc.text(addDays(invDate, invDue), pageW - margin, metaY, { align: 'right' });
+
+    y = Math.max(y, metaY) + 8;
+    doc.setDrawColor(200, 193, 180);
+    doc.setLineWidth(0.4);
+    doc.line(margin, y, pageW - margin, y);
+    y += 8;
+
+    // === RECIPIENT ===
+    setFont('bold', 7.5, 130, 120, 100);
+    doc.setCharSpace(1.5);
+    doc.text('RECHNUNGSEMPFÄNGER', margin, y);
+    doc.setCharSpace(0);
+    y += 5;
+    setFont('bold', 11, 26, 26, 46);
+    doc.text(cName, margin, y);
+    y += 5;
+    setFont('normal', 9, 100, 100, 100);
+    if (cStreet) { doc.text(cStreet, margin, y); y += 4.5; }
+    if (cPLZ || cCity) { doc.text((cPLZ + ' ' + cCity).trim(), margin, y); y += 4.5; }
+    y += 6;
+
+    // === TABLE ===
+    const tableHead = mwstOn
+      ? [['Leistung', 'Menge', 'Einzelpreis (Netto)', 'MwSt.', 'Betrag (Netto)']]
+      : [['Leistung', 'Menge', 'Einzelpreis (Netto)', 'Betrag (Netto)']];
+
+    const tableData = positions.map((p, i) => {
+      const row = [
+        p.desc || `Leistung ${i+1}`,
+        String(p.qty),
+        fmt(p.price),
+      ];
+      if (mwstOn) row.push(p.mwst + ' %');
+      row.push(fmt(p.qty * p.price));
+      return row;
+    });
+
+    if (tableData.length === 0) {
+      tableData.push(mwstOn ? ['—','—','—','—','—'] : ['—','—','—','—']);
+    }
+
+    const colStyles = mwstOn ? {
+      0: { cellWidth: 'auto' },
+      1: { halign: 'right', cellWidth: 16 },
+      2: { halign: 'right', cellWidth: 34 },
+      3: { halign: 'right', cellWidth: 18 },
+      4: { halign: 'right', cellWidth: 34 },
+    } : {
+      0: { cellWidth: 'auto' },
+      1: { halign: 'right', cellWidth: 20 },
+      2: { halign: 'right', cellWidth: 38 },
+      3: { halign: 'right', cellWidth: 38 },
+    };
+
+    doc.autoTable({
+      startY: y,
+      head: tableHead,
+      body: tableData,
+      margin: { left: margin, right: margin },
+      headStyles: { fillColor: [26,26,46], textColor: [200,169,110], fontStyle: 'bold', fontSize: 8.5 },
+      bodyStyles: { fontSize: 9, textColor: [26,26,46] },
+      alternateRowStyles: { fillColor: [250,248,244] },
+      columnStyles: colStyles,
+      styles: { cellPadding: 3 },
+    });
+
+    y = doc.lastAutoTable.finalY + 6;
+
+    // === TOTALS ===
+    const totX = pageW - margin - 90;
+    const totW = 90;
+
+    const drawTotalRow = (label, value, bold=false, big=false, skipLine=false) => {
+      if (!skipLine) {
+        doc.setDrawColor(220, 210, 195);
+        doc.setLineWidth(0.2);
+        doc.line(totX, y+1, totX + totW, y+1);
+      }
+      if (bold) {
+        setFont('bold', big ? 11 : 9.5, 26, 26, 46);
+      } else {
+        setFont('normal', 9, 100, 100, 100);
+      }
+      doc.text(label, totX, y);
+      doc.text(value, totX + totW, y, { align: 'right' });
+      y += big ? 8 : 6;
+    };
+
+    y += 2;
+    drawTotalRow('Nettobetrag', fmt(nettoSum));
+
+    if (mwstOn) {
+      const rates = Object.keys(groups).map(Number).sort((a,b) => b - a);
+      rates.forEach(rate => {
+        const grp = groups[rate];
+        if (grp.netto === 0) return;
+        drawTotalRow(`MwSt. ${rate} % (auf ${fmt(grp.netto)})`, fmt(grp.mwst));
+      });
+    }
+
+    // thick separator line
+    doc.setDrawColor(26, 26, 46);
+    doc.setLineWidth(0.6);
+    doc.line(totX, y + 2, totX + totW, y + 2);
+    y += 6;
+
+    drawTotalRow(
+      mwstOn ? 'Gesamtbetrag (Brutto)' : 'Gesamtbetrag',
+      fmt(bruttoSum),
+      true, true, true
+    );
+
+    y += 4;
+
+    if (!mwstOn) {
+      setFont('italic', 8, 130, 120, 100);
+      doc.text('Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.', margin, y);
+      y += 7;
+    }
+
+    // === PAYMENT BLOCK ===
+    y += 4;
+    if (y > 240) { doc.addPage(); y = 20; }
+
+    doc.setFillColor(245, 240, 232);
+    doc.setDrawColor(200, 169, 110);
+    doc.setLineWidth(0.4);
+    const blockH = bankIBAN ? 24 : 16;
+    doc.rect(margin, y, pageW - margin * 2, blockH, 'F');
+    doc.setLineWidth(2);
+    doc.setDrawColor(200, 169, 110);
+    doc.line(margin, y, margin, y + blockH);
+
+    y += 5;
+    setFont('bold', 7.5, 130, 110, 80);
+    doc.setCharSpace(1);
+    doc.text('BANKVERBINDUNG', margin + 5, y);
+    doc.setCharSpace(0);
+    y += 5;
+    setFont('normal', 9, 26, 26, 46);
+    if (bankName) { doc.text(`Bank: ${bankName}`, margin + 5, y); y += 4.5; }
+    if (bankIBAN) { doc.text(`IBAN: ${bankIBAN}`, margin + 5, y); y += 4.5; }
+    if (bankBIC)  { doc.text(`BIC: ${bankBIC}`,  margin + 5, y); y += 4.5; }
+    if (!bankName && !bankIBAN) { doc.text('Bitte separat mitgeteilt.', margin + 5, y); y += 4.5; }
+
+    const rightX = pageW - margin - 5;
+    let zy = y - (bankIBAN ? 9 : 4.5);
+    setFont('normal', 8.5, 100, 100, 100);
+    doc.text(`Zahlungsziel: ${addDays(invDate, invDue)}`, rightX, zy, { align: 'right' });
+    zy += 4.5;
+    doc.text(`Verwendungszweck: ${invNum}`, rightX, zy, { align: 'right' });
+
+    y += 10;
+
+    // === NOTES ===
+    if (invNotes) {
+      if (y > 260) { doc.addPage(); y = 20; }
+      doc.setDrawColor(220, 210, 195);
+      doc.setLineWidth(0.2);
+      doc.line(margin, y, pageW - margin, y);
+      y += 6;
+      setFont('normal', 9, 80, 80, 80);
+      const noteLines = doc.splitTextToSize(invNotes, pageW - margin * 2);
+      noteLines.forEach(line => { doc.text(line, margin, y); y += 4.5; });
+    }
+
+    // === FOOTER ===
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+      doc.setPage(i);
+      doc.setFillColor(26, 26, 46);
+      doc.rect(0, 290, 210, 7, 'F');
+      setFont('normal', 7.5, 150, 140, 120);
+      const footerAddr = [sStreet, (sPLZ + ' ' + sCity).trim()].filter(Boolean).join(' · ');
+      doc.text(`${sName}  ·  ${footerAddr}`, margin, 294.5);
+      doc.text(`Seite ${i} / ${totalPages}`, pageW - margin, 294.5, { align: 'right' });
+    }
+
+    const safeName = (g('senderName') || 'Rechnung').replace(/\s+/g, '_');
+    doc.save(`Rechnung_${invNum}_${safeName}.pdf`);
+  }
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --paper: #f5f0e8;
+    --cream: #ede8dc;
+    --accent: #c8a96e;
+    --accent-dark: #a0813e;
+    --muted: #7a7565;
+    --line: #d8d0c0;
+    --white: #ffffff;
+    --red: #c0392b;
+    --green: #27ae60;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    color: var(--ink);
+  }
+
+  /* === LAYOUT === */
+  .app-wrapper {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    min-height: 100vh;
+  }
+
+  /* === LEFT PANEL === */
+  .panel-left {
+    background: var(--paper);
+    padding: 32px 28px;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 36px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--ink);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.3px;
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    display: block;
+  }
+
+  /* === SECTIONS === */
+  .section {
+    margin-bottom: 28px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .section-num {
+    width: 22px;
+    height: 22px;
+    background: var(--ink);
+    color: var(--accent);
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.2px;
+  }
+
+  /* === FORM ELEMENTS === */
+  .field {
+    margin-bottom: 10px;
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  input, textarea, select {
+    width: 100%;
+    padding: 9px 12px;
+    background: var(--white);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    transition: border-color 0.2s;
+    outline: none;
+  }
+
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  textarea { resize: vertical; min-height: 64px; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* === UST TOGGLE === */
+  .ust-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--cream);
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    margin-bottom: 10px;
+  }
+
+  .toggle-label { font-size: 13px; font-weight: 500; }
+
+  .toggle {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .toggle input { opacity: 0; width: 0; height: 0; }
+
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--line);
+    border-radius: 22px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    background: white;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: 0.3s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+
+  /* === POSITIONS === */
+  .positions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .position-item {
+    background: var(--white);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    position: relative;
+    transition: border-color 0.2s;
+  }
+
+  .position-item:hover { border-color: var(--accent); }
+
+  .position-desc {
+    width: 100%;
+    padding: 7px 10px;
+    background: var(--cream);
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    margin-bottom: 8px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    outline: none;
+    resize: none;
+    min-height: 38px;
+    transition: border-color 0.2s;
+  }
+
+  .position-desc:focus { border-color: var(--accent); }
+
+  .position-row {
+    display: grid;
+    grid-template-columns: 1.5fr 1.2fr 1.2fr 1.5fr auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .pos-select {
+    padding: 7px 6px;
+    background: var(--cream);
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+  .pos-select:focus { border-color: var(--accent); }
+
+  .position-input {
+    padding: 7px 10px;
+    background: var(--cream);
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+    text-align: right;
+  }
+
+  .position-input:focus { border-color: var(--accent); }
+
+  .pos-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 2px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .pos-total {
+    background: var(--ink);
+    color: var(--accent);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .btn-remove {
+    width: 24px;
+    height: 24px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: all 0.2s;
+    padding: 0;
+    align-self: center;
+    margin-top: 18px;
+  }
+
+  .btn-remove:hover { background: #fde8e8; color: var(--red); }
+
+  .btn-add-pos {
+    width: 100%;
+    padding: 10px;
+    background: transparent;
+    border: 1.5px dashed var(--line);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-add-pos:hover {
+    border-color: var(--accent);
+    color: var(--accent-dark);
+    background: #fdf8f0;
+  }
+
+  /* === SEPARATOR === */
+  .sep {
+    height: 1px;
+    background: var(--line);
+    margin: 20px 0;
+  }
+
+  /* === BUTTONS === */
+  .btn-generate {
+    width: 100%;
+    padding: 14px;
+    background: var(--ink);
+    color: var(--accent);
+    border: none;
+    border-radius: 10px;
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    letter-spacing: 0.3px;
+  }
+
+  .btn-generate:hover {
+    background: #0f0f20;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(26,26,46,0.3);
+  }
+
+  .btn-generate:active { transform: translateY(0); }
+
+  /* === RIGHT PANEL (PREVIEW) === */
+  .panel-right {
+    background: #2a2a3e;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-y: auto;
+  }
+
+  .preview-label {
+    color: #6666aa;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    font-weight: 500;
+  }
+
+  /* === INVOICE PREVIEW === */
+  .invoice-preview {
+    background: #ffffff;
+    width: 100%;
+    max-width: 720px;
+    min-height: 900px;
+    border-radius: 4px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    padding: 56px 60px;
+    font-family: 'DM Sans', sans-serif;
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 44px;
+    padding-bottom: 28px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .inv-sender-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+
+  .inv-sender-detail {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .inv-title-block {
+    text-align: right;
+  }
+
+  .inv-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 32px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.5px;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .inv-meta {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  .inv-meta strong { color: var(--ink); }
+
+  /* === RECIPIENT === */
+  .inv-recipient-block {
+    margin-bottom: 36px;
+  }
+
+  .inv-recipient-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .inv-recipient-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 2px;
+  }
+
+  .inv-recipient-detail {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* === ITEMS TABLE === */
+  .inv-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 28px;
+  }
+
+  .inv-table th {
+    padding: 10px 12px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--white);
+    background: var(--ink);
+    text-align: left;
+  }
+
+  .inv-table th:last-child,
+  .inv-table th:nth-last-child(2),
+  .inv-table th:nth-last-child(3) { text-align: right; }
+
+  .inv-table td {
+    padding: 12px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--cream);
+    color: var(--ink);
+    vertical-align: top;
+  }
+
+  .inv-table td:last-child,
+  .inv-table td:nth-last-child(2),
+  .inv-table td:nth-last-child(3) { text-align: right; }
+
+  .inv-table tr:last-child td { border-bottom: none; }
+  .inv-table tr:nth-child(even) td { background: #fafaf8; }
+
+  .item-desc-main { font-weight: 500; }
+  .item-desc-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* === TOTALS === */
+  .inv-totals {
+    margin-left: auto;
+    width: 280px;
+    margin-bottom: 36px;
+  }
+
+  .totals-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--cream);
+  }
+
+  .totals-row:last-child { border-bottom: none; }
+
+  .totals-row.total-gross {
+    padding: 12px 0 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+    border-bottom: none;
+  }
+
+  .totals-row.total-gross .amount {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    color: var(--ink);
+  }
+
+  /* === PAYMENT === */
+  .inv-payment {
+    background: var(--paper);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .inv-payment-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .inv-payment-detail {
+    font-size: 13px;
+    color: var(--ink);
+    line-height: 1.8;
+  }
+
+  /* === NOTES === */
+  .inv-notes {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+    padding-top: 20px;
+    border-top: 1px solid var(--cream);
+  }
+
+  /* === KLEINUNTERNEHMER HINWEIS === */
+  .inv-kleinunternehmer {
+    font-size: 12px;
+    color: var(--muted);
+    font-style: italic;
+    margin-top: 10px;
+  }
+
+  /* === FOOTER === */
+  .inv-footer {
+    position: absolute;
+    bottom: 40px;
+    left: 60px;
+    right: 60px;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    border-top: 1px solid var(--cream);
+    padding-top: 12px;
+  }
+
+  /* === SUMMARY PILLS === */
+  .summary-strip {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .summary-pill {
+    background: #1a1a30;
+    border: 1px solid #3a3a5a;
+    border-radius: 8px;
+    padding: 10px 16px;
+    color: #aaa;
+    font-size: 11px;
+  }
+
+  .summary-pill strong {
+    display: block;
+    font-size: 18px;
+    color: var(--accent);
+    font-family: 'Playfair Display', serif;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  /* === NOTICE === */
+  .notice {
+    background: #1a1a30;
+    border: 1px solid #3a3a5a;
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: #8888aa;
+    font-size: 12px;
+    margin-top: 20px;
+    max-width: 720px;
+    width: 100%;
+    line-height: 1.6;
+  }
+
+  .notice strong { color: #aaaacc; }
+
+  @media print {
+    .panel-left { display: none; }
+    .panel-right { padding: 0; background: white; }
+    .invoice-preview { box-shadow: none; }
+    .preview-label { display: none; }
+    .summary-strip { display: none; }
+    .notice { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app-wrapper">
+
+  <!-- ============ LEFT PANEL ============ -->
+  <div class="panel-left">
+    <div class="logo">
+      <div class="logo-icon">♩</div>
+      <div>
+        <div class="logo-text">Musikrechnung</div>
+        <span class="logo-sub">Rechnungsgenerator</span>
+      </div>
+    </div>
+
+    <!-- SECTION 1: Meine Daten -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">1</div>
+        <div class="section-title">Meine Daten</div>
+      </div>
+
+      <div class="field"><label>Name / Künstlername</label>
+        <input type="text" id="senderName" placeholder="Max Mustermann" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>Straße & Hausnummer</label>
+        <input type="text" id="senderStreet" placeholder="Bachgasse 12" oninput="updatePreview()" />
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>PLZ</label>
+          <input type="text" id="senderPLZ" placeholder="10117" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>Stadt</label>
+          <input type="text" id="senderCity" placeholder="Berlin" oninput="updatePreview()" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Telefon</label>
+          <input type="text" id="senderPhone" placeholder="+49 30 …" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>E-Mail</label>
+          <input type="email" id="senderEmail" placeholder="mail@beispiel.de" oninput="updatePreview()" />
+        </div>
+      </div>
+      <div class="field"><label>Steuernummer</label>
+        <input type="text" id="senderTax" placeholder="12/345/67890" oninput="updatePreview()" />
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 2: Bankverbindung -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">2</div>
+        <div class="section-title">Bankverbindung</div>
+      </div>
+      <div class="field"><label>Bank</label>
+        <input type="text" id="bankName" placeholder="Sparkasse Berlin" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>IBAN</label>
+        <input type="text" id="bankIBAN" placeholder="DE12 3456 7890 1234 5678 90" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>BIC</label>
+        <input type="text" id="bankBIC" placeholder="BELADEBEXXX" oninput="updatePreview()" />
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 3: Rechnungsdetails -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">3</div>
+        <div class="section-title">Rechnungsdetails</div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Rechnungsnummer</label>
+          <input type="text" id="invNumber" placeholder="2024-001" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>Datum</label>
+          <input type="date" id="invDate" oninput="updatePreview()" />
+        </div>
+      </div>
+      <div class="field"><label>Zahlungsziel (Tage)</label>
+        <input type="number" id="invDue" value="14" min="1" oninput="updatePreview()" />
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 4: Auftraggeber -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">4</div>
+        <div class="section-title">Auftraggeber / Rechnungsempfänger</div>
+      </div>
+      <div class="field"><label>Name / Firma</label>
+        <input type="text" id="clientName" placeholder="Veranstaltungs GmbH" oninput="updatePreview()" />
+      </div>
+      <div class="field"><label>Straße & Hausnummer</label>
+        <input type="text" id="clientStreet" placeholder="Musterstraße 5" oninput="updatePreview()" />
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>PLZ</label>
+          <input type="text" id="clientPLZ" placeholder="10178" oninput="updatePreview()" />
+        </div>
+        <div class="field"><label>Stadt</label>
+          <input type="text" id="clientCity" placeholder="Berlin" oninput="updatePreview()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 5: MwSt. -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">5</div>
+        <div class="section-title">Mehrwertsteuer</div>
+      </div>
+
+      <div class="ust-toggle">
+        <label class="toggle">
+          <input type="checkbox" id="toggleMwSt" onchange="toggleMwStMode()" />
+          <span class="toggle-slider"></span>
+        </label>
+        <span class="toggle-label">MwSt. ausweisen (keine Kleinunternehmer)</span>
+      </div>
+
+      <div id="mwst-fields" style="display:none;">
+        <div class="field"><label>USt-ID (optional)</label>
+          <input type="text" id="senderUstId" placeholder="DE123456789" oninput="updatePreview()" />
+        </div>
+        <div style="font-size:11px;color:var(--muted);padding:6px 0;">
+          Der Steuersatz wird pro Position einzeln festgelegt.
+        </div>
+      </div>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 6: Positionen -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">6</div>
+        <div class="section-title">Leistungen / Positionen</div>
+      </div>
+
+      <div class="positions-list" id="positionsList"></div>
+
+      <button class="btn-add-pos" onclick="addPosition()">
+        <span>+</span> Position hinzufügen
+      </button>
+    </div>
+
+    <div class="sep"></div>
+
+    <!-- SECTION 7: Notizen -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-num">7</div>
+        <div class="section-title">Notizen (optional)</div>
+      </div>
+      <div class="field">
+        <textarea id="invNotes" placeholder="z. B. Vielen Dank für Ihren Auftrag! Bei Fragen stehe ich gerne zur Verfügung." oninput="updatePreview()"></textarea>
+      </div>
+    </div>
+
+    <button class="btn-generate" onclick="generatePDF()">
+      ↓ Rechnung als PDF herunterladen
+    </button>
+  </div>
+
+  <!-- ============ RIGHT PANEL (PREVIEW) ============ -->
+  <div class="panel-right">
+    <div class="preview-label">Vorschau — Rechnung</div>
+
+    <div class="invoice-preview" id="invoicePreview">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="summary-strip" id="summaryStrip"></div>
+
+    <div class="notice">
+      <strong>Hinweis:</strong> Dieses Tool ist ein Hilfsmittel für die Rechnungserstellung.
+      Bitte überprüfe alle Angaben vor dem Versand. Als Kleinunternehmer (§ 19 UStG) musst du
+      keine MwSt. ausweisen – schalte den Schalter einfach aus.
+    </div>
+  </div>
+</div>
+
+<script>
+  let positions = [];
+  let posCounter = 0;
+
+  // Init – Absenderdaten vorausgefüllt
+  document.getElementById('senderName').value    = 'Jenniffer Kästel';
+  document.getElementById('senderStreet').value  = 'Meistersingerstr. 5';
+  document.getElementById('senderPLZ').value     = '14471';
+  document.getElementById('senderCity').value    = 'Potsdam';
+  document.getElementById('senderPhone').value   = '+49 16090662503';
+  document.getElementById('senderEmail').value   = 'jenny_mk@hotmail.de';
+  document.getElementById('senderTax').value     = '046/237/17424';
+  document.getElementById('senderUstId').value   = '';
+
+  // Bankverbindung
+  document.getElementById('bankName').value  = 'Kreissparkasse - Rhein Hunsrück';
+  document.getElementById('bankIBAN').value  = 'DE39 5605 1790 0115 3279 26';
+  document.getElementById('bankBIC').value   = 'MALADE51SIM';
+
+  // MwSt. einschalten (kein Kleinunternehmer)
+  document.getElementById('toggleMwSt').checked = true;
+  document.getElementById('mwst-fields').style.display = 'block';
+
+  // Rechnungsdatum
+  document.getElementById('invDate').value = new Date().toISOString().split('T')[0];
+
+  addPosition('Musikauftritt / Konzert', 1, 350);
+  updatePreview();
+
+  function toggleMwStMode() {
+    const on = document.getElementById('toggleMwSt').checked;
+    document.getElementById('mwst-fields').style.display = on ? 'block' : 'none';
+    updatePreview();
+  }
+
+  function addPosition(desc='', qty=1, price=0) {
+    const id = ++posCounter;
+    positions.push({ id, desc, qty, price });
+    renderPositions();
+    updatePreview();
+  }
+
+  function removePosition(id) {
+    positions = positions.filter(p => p.id !== id);
+    renderPositions();
+    updatePreview();
+  }
+
+  function renderPositions() {
+    const list = document.getElementById('positionsList');
+    list.innerHTML = '';
+    positions.forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'position-item';
+      div.innerHTML = `
+        <textarea class="position-desc" placeholder="Beschreibung der Leistung…" onchange="updatePos(${p.id}, 'desc', this.value)">${p.desc}</textarea>
+        <div class="position-row">
+          <div>
+            <div class="pos-label">Anzahl / Einheit</div>
+            <input class="position-input" type="number" min="0" step="0.5" value="${p.qty}" oninput="updatePos(${p.id}, 'qty', this.value)">
+          </div>
+          <div>
+            <div class="pos-label">Netto €</div>
+            <input class="position-input" type="number" min="0" step="0.01" value="${p.price}" oninput="updatePos(${p.id}, 'price', this.value)">
+          </div>
+          <div>
+            <div class="pos-label">Gesamt Netto</div>
+            <div class="pos-total" id="pos-total-${p.id}">${fmt(p.qty * p.price)}</div>
+          </div>
+          <button class="btn-remove" title="Entfernen" onclick="removePosition(${p.id})">×</button>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function updatePos(id, key, val) {
+    const p = positions.find(p => p.id === id);
+    if (!p) return;
+    p[key] = (key === 'qty' || key === 'price') ? parseFloat(val)||0 : val;
+    const tot = document.getElementById('pos-total-' + id);
+    if (tot) tot.textContent = fmt(p.qty * p.price);
+    updatePreview();
+  }
+
+  function fmt(n) {
+    return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n);
+  }
+
+  function fmtDate(s) {
+    if (!s) return '—';
+    const [y, m, d] = s.split('-');
+    return `${d}.${m}.${y}`;
+  }
+
+  function addDays(dateStr, days) {
+    if (!dateStr) return '—';
+    const d = new Date(dateStr);
+    d.setDate(d.getDate() + parseInt(days)||14);
+    return fmtDate(d.toISOString().split('T')[0]);
+  }
+
+  function g(id) { return (document.getElementById(id)||{}).value || ''; }
+
+  function updatePreview() {
+    const mwstOn = document.getElementById('toggleMwSt').checked;
+    const mwstRate = parseFloat(g('mwstRate')) || 7;
+
+    const nettoSum = positions.reduce((s, p) => s + p.qty * p.price, 0);
+    const mwstBetrag = mwstOn ? nettoSum * (mwstRate / 100) : 0;
+    const bruttoSum = nettoSum + mwstBetrag;
+
+    const sName = g('senderName') || 'Dein Name';
+    const sStreet = g('senderStreet');
+    const sPLZ = g('senderPLZ');
+    const sCity = g('senderCity');
+    const sPhone = g('senderPhone');
+    const sEmail = g('senderEmail');
+    const sTax = g('senderTax');
+    const sUstId = g('senderUstId');
+
+    const cName = g('clientName') || 'Auftraggeber';
+    const cStreet = g('clientStreet');
+    const cPLZ = g('clientPLZ');
+    const cCity = g('clientCity');
+
+    const invNum = g('invNumber') || 'RE-2024-001';
+    const invDate = g('invDate');
+    const invDue = g('invDue') || '14';
+    const invNotes = g('invNotes');
+    const bankName = g('bankName');
+    const bankIBAN = g('bankIBAN');
+    const bankBIC = g('bankBIC');
+
+    // Build items rows
+    let itemRows = '';
+    positions.forEach((p, i) => {
+      const total = p.qty * p.price;
+      itemRows += `
+        <tr>
+          <td><div class="item-desc-main">${p.desc || 'Leistung ' + (i+1)}</div></td>
+          <td>${p.qty}</td>
+          <td>${fmt(p.price)}</td>
+          <td>${fmt(total)}</td>
+        </tr>
+      `;
+    });
+
+    if (!itemRows) {
+      itemRows = `<tr><td colspan="4" style="text-align:center;color:#aaa;padding:20px">Keine Positionen</td></tr>`;
+    }
+
+    // Totals
+    let totalsHTML = `
+      <div class="totals-row"><span>Nettobetrag</span><span>${fmt(nettoSum)}</span></div>
+    `;
+
+    if (mwstOn) {
+      totalsHTML += `<div class="totals-row"><span>MwSt. ${mwstRate} %</span><span>${fmt(mwstBetrag)}</span></div>`;
+    }
+
+    totalsHTML += `
+      <div class="totals-row total-gross">
+        <span>${mwstOn ? 'Gesamtbetrag (Brutto)' : 'Gesamtbetrag'}</span>
+        <span class="amount">${fmt(bruttoSum)}</span>
+      </div>
+    `;
+
+    // MwSt note
+    let mwstNote = '';
+    if (!mwstOn) {
+      mwstNote = `<div class="inv-kleinunternehmer">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</div>`;
+    }
+
+    // USt-ID
+    let ustIdLine = sUstId && mwstOn ? `<div>USt-IdNr.: ${sUstId}</div>` : '';
+
+    // Payment block
+    let paymentBlock = '';
+    if (bankIBAN || bankName) {
+      paymentBlock = `
+        <div class="inv-payment">
+          <div class="inv-payment-title">Bankverbindung</div>
+          <div class="inv-payment-detail">
+            ${bankName ? `<strong>${bankName}</strong><br>` : ''}
+            ${bankIBAN ? `IBAN: ${bankIBAN}<br>` : ''}
+            ${bankBIC ? `BIC: ${bankBIC}<br>` : ''}
+          </div>
+          <div style="font-size:12px;color:#888;margin-top:8px;">
+            Bitte überweisen Sie den Betrag bis zum <strong>${addDays(invDate, invDue)}</strong>
+            unter Angabe der Rechnungsnummer <strong>${invNum}</strong>.
+          </div>
+        </div>
+      `;
+    } else {
+      paymentBlock = `
+        <div class="inv-payment">
+          <div class="inv-payment-title">Zahlungsziel</div>
+          <div style="font-size:12px;color:#888;">
+            Bitte überweisen Sie den Betrag bis zum <strong>${addDays(invDate, invDue)}</strong>
+            unter Angabe der Rechnungsnummer <strong>${invNum}</strong>.
+          </div>
+        </div>
+      `;
+    }
+
+    // Notes
+    let notesHTML = invNotes ? `<div class="inv-notes">${invNotes}</div>` : '';
+
+    document.getElementById('invoicePreview').innerHTML = `
+      <div class="inv-header">
+        <div>
+          <div class="inv-sender-name">${sName}</div>
+          <div class="inv-sender-detail">
+            ${sStreet ? sStreet + '<br>' : ''}
+            ${(sPLZ || sCity) ? (sPLZ + ' ' + sCity).trim() + '<br>' : ''}
+            ${sPhone ? sPhone + '<br>' : ''}
+            ${sEmail ? sEmail + '<br>' : ''}
+            ${sTax ? 'Steuernr.: ' + sTax + '<br>' : ''}
+            ${ustIdLine}
+          </div>
+        </div>
+        <div class="inv-title-block">
+          <div class="inv-title">Rechnung</div>
+          <div class="inv-meta">
+            <strong>Nr.:</strong> ${invNum}<br>
+            <strong>Datum:</strong> ${fmtDate(invDate)}<br>
+            <strong>Fällig:</strong> ${addDays(invDate, invDue)}
+          </div>
+        </div>
+      </div>
+
+      <div class="inv-recipient-block">
+        <div class="inv-recipient-label">Rechnungsempfänger</div>
+        <div class="inv-recipient-name">${cName}</div>
+        <div class="inv-recipient-detail">
+          ${cStreet ? cStreet + '<br>' : ''}
+          ${(cPLZ || cCity) ? (cPLZ + ' ' + cCity).trim() : ''}
+        </div>
+      </div>
+
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th>Leistung</th>
+            <th>Menge</th>
+            <th>Einzelpreis (Netto)</th>
+            <th>Betrag (Netto)</th>
+          </tr>
+        </thead>
+        <tbody>${itemRows}</tbody>
+      </table>
+
+      <div class="inv-totals">${totalsHTML}</div>
+
+      ${mwstNote}
+      ${paymentBlock}
+      ${notesHTML}
+    `;
+
+    // Summary pills
+    const strip = document.getElementById('summaryStrip');
+    strip.innerHTML = `
+      <div class="summary-pill"><strong>${fmt(nettoSum)}</strong>Netto</div>
+      ${mwstOn ? `<div class="summary-pill"><strong>${fmt(mwstBetrag)}</strong>MwSt. ${mwstRate}%</div>` : ''}
+      <div class="summary-pill"><strong>${fmt(bruttoSum)}</strong>${mwstOn ? 'Brutto' : 'Gesamt'}</div>
+      <div class="summary-pill"><strong>${positions.length}</strong>Position${positions.length !== 1 ? 'en' : ''}</div>
+    `;
+  }
+
+  async function generatePDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+    const mwstOn = document.getElementById('toggleMwSt').checked;
+    const mwstRate = parseFloat(g('mwstRate')) || 7;
+    const nettoSum = positions.reduce((s, p) => s + p.qty * p.price, 0);
+    const mwstBetrag = mwstOn ? nettoSum * (mwstRate / 100) : 0;
+    const bruttoSum = nettoSum + mwstBetrag;
+
+    const sName = g('senderName') || 'Dein Name';
+    const sStreet = g('senderStreet');
+    const sPLZ = g('senderPLZ');
+    const sCity = g('senderCity');
+    const sPhone = g('senderPhone');
+    const sEmail = g('senderEmail');
+    const sTax = g('senderTax');
+    const sUstId = g('senderUstId');
+
+    const cName = g('clientName') || 'Auftraggeber';
+    const cStreet = g('clientStreet');
+    const cPLZ = g('clientPLZ');
+    const cCity = g('clientCity');
+
+    const invNum = g('invNumber') || 'RE-2024-001';
+    const invDate = g('invDate');
+    const invDue = g('invDue') || '14';
+    const invNotes = g('invNotes');
+    const bankName = g('bankName');
+    const bankIBAN = g('bankIBAN');
+    const bankBIC = g('bankBIC');
+
+    const pageW = 210;
+    const margin = 20;
+    let y = 20;
+
+    // Helper: set font
+    const setFont = (style, size, r=0, gr=0, b=0) => {
+      doc.setFont('helvetica', style);
+      doc.setFontSize(size);
+      doc.setTextColor(r, gr, b);
+    };
+
+    y = 20;
+
+    // === SENDER (left) ===
+    setFont('bold', 14, 26, 26, 46);
+    doc.text(sName, margin, y);
+    y += 6;
+
+    setFont('normal', 9, 100, 100, 100);
+    const senderLines = [];
+    if (sStreet) senderLines.push(sStreet);
+    if (sPLZ || sCity) senderLines.push((sPLZ + ' ' + sCity).trim());
+    if (sPhone) senderLines.push(sPhone);
+    if (sEmail) senderLines.push(sEmail);
+    if (sTax) senderLines.push('Steuernr.: ' + sTax);
+    if (sUstId && mwstOn) senderLines.push('USt-IdNr.: ' + sUstId);
+    senderLines.forEach(line => { doc.text(line, margin, y); y += 4.5; });
+
+    // === INVOICE META (right) ===
+    let metaY = 24;
+    setFont('bold', 20, 26, 26, 46);
+    doc.text('Rechnung', pageW - margin, metaY, { align: 'right' });
+    metaY += 8;
+
+    setFont('normal', 9, 100, 100, 100);
+    doc.text(`Nr.: `, pageW - margin - 30, metaY);
+    setFont('bold', 9, 26, 26, 46);
+    doc.text(invNum, pageW - margin, metaY, { align: 'right' });
+    metaY += 5;
+    setFont('normal', 9, 100, 100, 100);
+    doc.text(`Datum: `, pageW - margin - 30, metaY);
+    setFont('bold', 9, 26, 26, 46);
+    doc.text(fmtDate(invDate), pageW - margin, metaY, { align: 'right' });
+    metaY += 5;
+    setFont('normal', 9, 100, 100, 100);
+    doc.text(`Fällig: `, pageW - margin - 30, metaY);
+    setFont('bold', 9, 26, 26, 46);
+    doc.text(addDays(invDate, invDue), pageW - margin, metaY, { align: 'right' });
+
+    // separator
+    y = Math.max(y, metaY) + 8;
+    doc.setDrawColor(200, 193, 180);
+    doc.setLineWidth(0.4);
+    doc.line(margin, y, pageW - margin, y);
+    y += 8;
+
+    // === RECIPIENT ===
+    setFont('bold', 7.5, 130, 120, 100);
+    doc.setCharSpace(1.5);
+    doc.text('RECHNUNGSEMPFÄNGER', margin, y);
+    doc.setCharSpace(0);
+    y += 5;
+    setFont('bold', 11, 26, 26, 46);
+    doc.text(cName, margin, y);
+    y += 5;
+    setFont('normal', 9, 100, 100, 100);
+    if (cStreet) { doc.text(cStreet, margin, y); y += 4.5; }
+    if (cPLZ || cCity) { doc.text((cPLZ + ' ' + cCity).trim(), margin, y); y += 4.5; }
+    y += 6;
+
+    // === TABLE ===
+    const tableData = positions.map((p, i) => [
+      p.desc || `Leistung ${i+1}`,
+      String(p.qty),
+      fmt(p.price),
+      fmt(p.qty * p.price)
+    ]);
+
+    if (tableData.length === 0) {
+      tableData.push(['—', '—', '—', '—']);
+    }
+
+    doc.autoTable({
+      startY: y,
+      head: [['Leistung', 'Menge', 'Einzelpreis (Netto)', 'Betrag (Netto)']],
+      body: tableData,
+      margin: { left: margin, right: margin },
+      headStyles: {
+        fillColor: [26, 26, 46],
+        textColor: [200, 169, 110],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+      },
+      bodyStyles: { fontSize: 9, textColor: [26, 26, 46] },
+      alternateRowStyles: { fillColor: [250, 248, 244] },
+      columnStyles: {
+        0: { cellWidth: 'auto' },
+        1: { halign: 'right', cellWidth: 20 },
+        2: { halign: 'right', cellWidth: 38 },
+        3: { halign: 'right', cellWidth: 38 },
+      },
+      styles: { cellPadding: 3 },
+    });
+
+    y = doc.lastAutoTable.finalY + 6;
+
+    // === TOTALS (right-aligned block) ===
+    const totX = pageW - margin - 80;
+    const totW = 80;
+
+    const drawTotalRow = (label, value, bold=false, big=false, skipLine=false) => {
+      if (!skipLine) {
+        doc.setDrawColor(220, 210, 195);
+        doc.setLineWidth(0.2);
+        doc.line(totX, y+1, totX + totW, y+1);
+      }
+      if (bold) {
+        setFont('bold', big ? 11 : 9.5, 26, 26, 46);
+      } else {
+        setFont('normal', 9, 100, 100, 100);
+      }
+      doc.text(label, totX, y);
+      doc.text(value, totX + totW, y, { align: 'right' });
+      y += big ? 8 : 6;
+    };
+
+    y += 2;
+    drawTotalRow('Nettobetrag', fmt(nettoSum));
+    if (mwstOn) {
+      drawTotalRow(`MwSt. ${mwstRate} %`, fmt(mwstBetrag));
+    }
+
+    // thick line before total
+    doc.setDrawColor(26, 26, 46);
+    doc.setLineWidth(0.6);
+    doc.line(totX, y + 2, totX + totW, y + 2);
+    y += 6;
+
+    drawTotalRow(
+      mwstOn ? 'Gesamtbetrag (Brutto)' : 'Gesamtbetrag',
+      fmt(bruttoSum),
+      true, true, true
+    );
+
+    y += 4;
+
+    // Kleinunternehmer note
+    if (!mwstOn) {
+      setFont('italic', 8, 130, 120, 100);
+      doc.text('Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.', margin, y);
+      y += 7;
+    }
+
+    // === PAYMENT BLOCK ===
+    y += 4;
+    if (y > 240) { doc.addPage(); y = 20; }
+
+    doc.setFillColor(245, 240, 232);
+    doc.setDrawColor(200, 169, 110);
+    doc.setLineWidth(0.4);
+    const blockH = bankIBAN ? 24 : 16;
+    doc.rect(margin, y, pageW - margin * 2, blockH, 'F');
+    doc.line(margin, y, margin, y + blockH);
+    doc.setLineWidth(2);
+    doc.setDrawColor(200, 169, 110);
+    doc.line(margin, y, margin, y + blockH);
+
+    y += 5;
+    setFont('bold', 7.5, 130, 110, 80);
+    doc.setCharSpace(1);
+    doc.text('BANKVERBINDUNG', margin + 5, y);
+    doc.setCharSpace(0);
+    y += 5;
+    setFont('normal', 9, 26, 26, 46);
+    if (bankName) { doc.text(`Bank: ${bankName}`, margin + 5, y); y += 4.5; }
+    if (bankIBAN) { doc.text(`IBAN: ${bankIBAN}`, margin + 5, y); y += 4.5; }
+    if (bankBIC)  { doc.text(`BIC: ${bankBIC}`, margin + 5, y); y += 4.5; }
+    if (!bankName && !bankIBAN) { doc.text('Bitte separat mitgeteilt.', margin + 5, y); y += 4.5; }
+
+    // zahlungsziel
+    const rightX = pageW - margin - 5;
+    let zy = y - (bankIBAN ? 9 : 4.5);
+    setFont('normal', 8.5, 100, 100, 100);
+    doc.text(`Zahlungsziel: ${addDays(invDate, invDue)}`, rightX, zy, { align: 'right' });
+    zy += 4.5;
+    doc.text(`Verwendungszweck: ${invNum}`, rightX, zy, { align: 'right' });
+
+    y += 10;
+
+    // === NOTES ===
+    if (invNotes) {
+      if (y > 260) { doc.addPage(); y = 20; }
+      doc.setDrawColor(220, 210, 195);
+      doc.setLineWidth(0.2);
+      doc.line(margin, y, pageW - margin, y);
+      y += 6;
+      setFont('normal', 9, 80, 80, 80);
+      const noteLines = doc.splitTextToSize(invNotes, pageW - margin * 2);
+      noteLines.forEach(line => { doc.text(line, margin, y); y += 4.5; });
+    }
+
+    // === FOOTER ===
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+      doc.setPage(i);
+      doc.setFillColor(26, 26, 46);
+      doc.rect(0, 290, 210, 7, 'F');
+      setFont('normal', 7.5, 150, 140, 120);
+      doc.text(`${sName}  ·  ${(sStreet + ' · ' + sPLZ + ' ' + sCity).replace(/^\s*·\s*/, '')}`, margin, 294.5);
+      doc.text(`Seite ${i} / ${totalPages}`, pageW - margin, 294.5, { align: 'right' });
+    }
+
+    // === SAVE ===
+    const safeName = (g('senderName') || 'Rechnung').replace(/\s+/g, '_');
+    doc.save(`Rechnung_${invNum}_${safeName}.pdf`);
+  }
+</script>
+</body>
+</html>
